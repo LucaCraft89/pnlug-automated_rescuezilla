@@ -26,7 +26,15 @@ apt-get install -y -qq --no-install-recommends \
 
 echo "==> Looking up latest Rescuezilla release..."
 RELEASE_JSON="$WORK/release.json"
-curl -fsSL https://api.github.com/repos/rescuezilla/rescuezilla/releases/latest -o "$RELEASE_JSON"
+# Unauthenticated GitHub API calls from shared CI runner IPs hit the rate
+# limit and return 403 intermittently. Use a token when one is passed in
+# (GH_TOKEN, forwarded by build.sh) and retry transient failures. The token
+# is only sent to api.github.com, never to the ISO download below.
+API_AUTH=()
+[ -n "${GH_TOKEN:-}" ] && API_AUTH=(-H "Authorization: Bearer $GH_TOKEN")
+curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors "${API_AUTH[@]}" \
+    -H "Accept: application/vnd.github+json" \
+    https://api.github.com/repos/rescuezilla/rescuezilla/releases/latest -o "$RELEASE_JSON"
 TAG=$(jq -r '.tag_name' "$RELEASE_JSON")
 ISO_URL=$(jq -r --arg codename "$CODENAME" \
     '.assets[] | select(.name | test("\\." + $codename + "\\.iso$")) | .browser_download_url' \
@@ -39,7 +47,7 @@ fi
 echo "==> Rescuezilla $TAG ($CODENAME): $ISO_URL"
 
 ORIG_ISO="$WORK/orig.iso"
-curl -fSL --progress-bar "$ISO_URL" -o "$ORIG_ISO"
+curl -fSL --retry 5 --retry-delay 10 --retry-all-errors --progress-bar "$ISO_URL" -o "$ORIG_ISO"
 
 echo "==> Extracting ISO..."
 ISOTREE="$WORK/isotree"

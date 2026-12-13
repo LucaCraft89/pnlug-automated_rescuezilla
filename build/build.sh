@@ -46,6 +46,7 @@ podman run --rm \
     -v "$REPO_DIR":/pnlug/repo:ro \
     -v "$OUT_DIR":/pnlug/output:rw \
     -e "PNLUG_CODENAME=$CODENAME" \
+    -e GH_TOKEN \
     "$BUILD_IMAGE" \
     bash /pnlug/repo/build/remaster.sh
 

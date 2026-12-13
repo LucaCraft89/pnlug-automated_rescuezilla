@@ -24,7 +24,13 @@ jobs:
       - name: Check upstream Rescuezilla release
         id: check
         run: |
-          tag=$(curl -fsSL https://api.github.com/repos/rescuezilla/rescuezilla/releases/latest | jq -r .tag_name)
+          # Authenticated (gh) to avoid the 403 rate limit anonymous calls get
+          # on shared runners; fail loudly rather than carry on with an empty tag.
+          tag=$(gh api repos/rescuezilla/rescuezilla/releases/latest --jq .tag_name)
+          if [ -z "$tag" ] || [ "$tag" = "null" ]; then
+            echo "Could not determine upstream release tag" >&2
+            exit 1
+          fi
           echo "upstream_tag=$tag" >> "$GITHUB_OUTPUT"
           if gh release view "rescuezilla-$tag" >/dev/null 2>&1; then
             echo "already_built=true" >> "$GITHUB_OUTPUT"
@@ -40,6 +46,8 @@ jobs:
 
       - name: Build ISO
         if: steps.check.outputs.already_built == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: build/build.sh noble
 
       - name: Package ventoy/ folder
